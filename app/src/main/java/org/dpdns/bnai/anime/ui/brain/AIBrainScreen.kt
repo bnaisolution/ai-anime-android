@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.dpdns.bnai.anime.core.network.DirectorActionDto
+import org.dpdns.bnai.anime.core.network.DirectorCapabilityDto
 import org.dpdns.bnai.anime.core.network.DirectorContextDto
 import org.dpdns.bnai.anime.core.network.DirectorPlanDto
 import org.dpdns.bnai.anime.core.network.DirectorTimelineDto
@@ -35,6 +36,8 @@ import org.dpdns.bnai.anime.ui.components.ProjectSelectorBar
 import org.dpdns.bnai.anime.ui.components.friendlyPipelineStatus
 import org.dpdns.bnai.anime.ui.designsystem.*
 import org.dpdns.bnai.anime.ui.testing.TestTags
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun AIBrainScreen(
@@ -171,7 +174,7 @@ fun AIBrainScreen(
 
         DirectorReadinessStrip(
             readiness = state.readiness,
-            onOpenSetup = { route -> onNavigate?.invoke(route) },
+            onOpenRoute = { route -> onNavigate?.invoke(route) },
             onCreateProject = if (state.projectId.isBlank()) {
                 { showCreateProject = true }
             } else null
@@ -204,6 +207,21 @@ fun AIBrainScreen(
                     )
                     StatusChip(label = state.activeCommandStatus ?: "QUEUED")
                 }
+            }
+        }
+
+        if (state.isPlanning) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text(
+                    text = "Building episode plan...",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -282,11 +300,7 @@ fun AIBrainScreen(
 
             if (state.actions.isNotEmpty()) {
                 items(state.actions) { action ->
-                    val capabilityRoute = directorDeepLinkRoute(
-                        state.capabilities
-                            .firstOrNull { it.intent == action.intent || it.key == action.intent }
-                            ?.deep_link
-                    )
+                    val capabilityRoute = directorActionRoute(action, state.capabilities)
                     DirectorActionCard(
                         action = action,
                         enabled = !state.isSending,
@@ -399,6 +413,11 @@ fun DirectorActionCard(
 ) {
     val preview = action.preview
     val targetMinutes = preview?.target_duration_sec?.let { (it / 60.0).toInt() }
+    val actionMeta = listOfNotNull(
+        prettyToken(action.intent)?.let { "Intent: $it" },
+        prettyToken(preview?.mode)?.let { "Mode: $it" },
+        formatExpiry(action.expires_at)
+    ).joinToString(" • ")
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -430,6 +449,13 @@ fun DirectorActionCard(
                 StatusChip(label = action.risk.replace('_', ' '))
             }
             Text(action.description, fontSize = 12.sp)
+            if (actionMeta.isNotBlank()) {
+                Text(
+                    text = actionMeta,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -494,6 +520,17 @@ fun DirectorTimelineCard(
                 color = MaterialTheme.colorScheme.error
             )
         }
+        val jobMeta = buildList {
+            timeline.job?.status?.takeIf { it.isNotBlank() }?.let { add("Job: ${friendlyPipelineStatus(it)}") }
+            timeline.job?.retry_count?.takeIf { it > 0 }?.let { add("Retries: $it") }
+        }.joinToString(" • ")
+        if (jobMeta.isNotBlank()) {
+            Text(
+                text = jobMeta,
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (timeline.stages.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -524,7 +561,7 @@ fun DirectorTimelineCard(
         }
         timeline.episode?.let { episode ->
             Text(
-                text = "S${episode.season_no}E${episode.episode_no} • ${episode.state.replace('_', ' ')} • QC ${episode.qc_status} • ${episode.clip_count}/${episode.scene_count} clips",
+                text = "S${episode.season_no}E${episode.episode_no} • ${episode.state.replace('_', ' ')} • QC ${episode.qc_status} • ${episode.clip_count}/${episode.scene_count} clips • Approval ${prettyToken(episode.approval_status) ?: "Pending"}",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -564,6 +601,13 @@ fun DirectorPlanCard(plan: DirectorPlanDto, onDismiss: () -> Unit) {
                         fontSize = 10.sp,
                         color = if (step.ready) StudioTokens.Success else StudioTokens.Warning
                     )
+                    if (step.missing_resources.isNotEmpty()) {
+                        Text(
+                            text = "Missing: ${step.missing_resources.joinToString { it.replace('_', ' ') }}",
+                            fontSize = 9.sp,
+                            color = StudioTokens.Warning
+                        )
+                    }
                 }
                 StatusChip(label = step.risk.replace('_', ' '))
             }
@@ -579,20 +623,68 @@ private fun timelineStageColor(status: String): Color = when (status.lowercase()
     else -> StudioTokens.Neutral.copy(alpha = 0.35f)
 }
 
-private fun directorDeepLinkRoute(deepLink: String?): String? = when (deepLink?.lowercase()) {
-    "bible" -> "bible"
-    "production" -> "production"
-    "quick_tools" -> "quick_tools"
-    "library" -> "media_library"
-    "vision" -> "vision_analysis"
-    "characters" -> "characters"
-    "qc" -> "qc"
-    "publish" -> "publish"
-    "continuity" -> "continuity"
-    "canon" -> "canon"
-    "review_inbox" -> "review_inbox"
-    "jobs" -> "jobs_monitor"
-    "project_detail" -> "project_detail"
-    "projects" -> "projects"
-    else -> null
+internal fun directorActionRoute(
+    action: DirectorActionDto,
+    capabilities: List<DirectorCapabilityDto>
+): String? = directorDeepLinkRoute(
+    capabilities.firstOrNull { it.intent == action.intent || it.key == action.intent }?.deep_link
+)
+
+internal fun directorDeepLinkRoute(deepLink: String?): String? =
+    when (deepLink?.trim()?.lowercase()) {
+        "home", "dashboard", "studio" -> "studio"
+        "project", "project_detail" -> "project_detail"
+        "projects" -> "projects"
+        "bible", "story", "story_bible" -> "bible"
+        "seasons" -> "seasons"
+        "episodes", "episode_writer", "script" -> "episodes"
+        "scenes", "storyboard", "shots" -> "scenes"
+        "characters" -> "characters"
+        "character_detail" -> "character_detail"
+        "character_deep_dive" -> "character_deep_dive"
+        "production" -> "production"
+        "qc", "quality" -> "qc"
+        "publish" -> "publish"
+        "review", "review_inbox", "approvals" -> "review_inbox"
+        "quick_tools" -> "quick_tools"
+        "library", "media", "media_library" -> "media_library"
+        "vision", "vision_analysis" -> "vision_analysis"
+        "continuity" -> "continuity"
+        "canon" -> "canon"
+        "lore", "lore_explorer", "world_wiki" -> "lore_explorer"
+        "jobs", "jobs_monitor" -> "jobs_monitor"
+        "settings" -> "settings"
+        "prompt_studio" -> "prompt_studio"
+        "notifications" -> "notifications"
+        "analytics" -> "analytics"
+        "quota", "quota_dashboard" -> "quota_dashboard"
+        "budget", "budget_ledger" -> "budget_ledger"
+        "audit", "audit_log" -> "audit_log"
+        "owner", "owner_overview" -> "owner_overview"
+        "workflows" -> "workflows"
+        "workers" -> "workers"
+        "database" -> "database"
+        "admin_queues" -> "admin_queues"
+        else -> null
+    }
+
+private fun prettyToken(value: String?): String? =
+    value?.takeIf { it.isNotBlank() }
+        ?.replace('_', ' ')
+        ?.lowercase()
+        ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+private fun formatExpiry(expiresAt: String?): String? {
+    if (expiresAt.isNullOrBlank()) return null
+    return try {
+        val minutes = ChronoUnit.MINUTES.between(Instant.now(), Instant.parse(expiresAt))
+        when {
+            minutes <= 0 -> "Expired"
+            minutes < 60 -> "Expires in ${minutes}m"
+            minutes < 1440 -> "Expires in ${minutes / 60}h"
+            else -> "Expires in ${minutes / 1440}d"
+        }
+    } catch (_: Exception) {
+        "Expires ${expiresAt.take(10)}"
+    }
 }

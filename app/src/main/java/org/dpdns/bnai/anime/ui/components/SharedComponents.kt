@@ -32,9 +32,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.dpdns.bnai.anime.core.auth.PersistedChatMessage
 import org.dpdns.bnai.anime.core.model.Project
+import org.dpdns.bnai.anime.core.network.DirectorReadinessDto
+import org.dpdns.bnai.anime.core.network.DirectorTimelineDto
 import org.dpdns.bnai.anime.core.network.JsonMap
 import org.dpdns.bnai.anime.core.network.Resource
 import org.dpdns.bnai.anime.ui.brain.DirectorActionCard
+import org.dpdns.bnai.anime.ui.brain.directorActionRoute
 import org.dpdns.bnai.anime.ui.brain.rememberSharedAIDirectorViewModel
 import org.dpdns.bnai.anime.ui.designsystem.MarkdownText
 import org.dpdns.bnai.anime.ui.designsystem.StatusChip
@@ -429,27 +432,17 @@ fun GlobalAiDirectorBottomSheet(
                 }
             }
 
-            if (!state.activeCommandId.isNullOrBlank()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = StudioTokens.Primary.copy(alpha = 0.12f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Command #${state.activeCommandId?.take(8)}: ${friendlyPipelineStatus(state.activeCommandStatus ?: "QUEUED")}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        StatusBadge(state.activeCommandStatus ?: "QUEUED")
-                    }
+            DirectorSheetStatusCard(
+                readiness = state.readiness,
+                timeline = state.timeline,
+                activeCommandId = state.activeCommandId,
+                activeCommandStatus = state.activeCommandStatus,
+                isPlanning = state.isPlanning,
+                onOpenFull = {
+                    onDismiss()
+                    onOpenFullAiBrain()
                 }
-            }
+            )
 
             LazyColumn(
                 modifier = Modifier
@@ -508,10 +501,17 @@ fun GlobalAiDirectorBottomSheet(
                     }
                 }
                 items(state.actions) { action ->
+                    val capabilityRoute = directorActionRoute(action, state.capabilities)
                     DirectorActionCard(
                         action = action,
                         enabled = !state.isSending,
-                        onConfirm = { viewModel.confirmAction(action) }
+                        onConfirm = { viewModel.confirmAction(action) },
+                        onOpenScreen = capabilityRoute?.let { route ->
+                            {
+                                onDismiss()
+                                onNavigateToRoute(route)
+                            }
+                        }
                     )
                 }
                 state.error?.let { errorText ->
@@ -565,6 +565,106 @@ fun GlobalAiDirectorBottomSheet(
                     } else {
                         Icon(Icons.Default.Send, contentDescription = "Send message", tint = Color.White)
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun DirectorSheetStatusCard(
+    readiness: DirectorReadinessDto?,
+    timeline: DirectorTimelineDto?,
+    activeCommandId: String?,
+    activeCommandStatus: String?,
+    isPlanning: Boolean,
+    onOpenFull: () -> Unit
+) {
+    val timelineStatus = listOfNotNull(
+        timeline?.let { tl ->
+            if (tl.stages.isEmpty()) null else "Stage ${tl.stage_index + 1}/${tl.stages.size}"
+        },
+        timeline?.command_status?.takeIf { it.isNotBlank() }?.let(::friendlyPipelineStatus)
+    ).joinToString(" • ")
+    val hasStatus = readiness != null || !activeCommandId.isNullOrBlank() ||
+        timelineStatus.isNotBlank() || isPlanning
+    if (!hasStatus) return
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = StudioTokens.Primary.copy(alpha = 0.08f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            readiness?.let { ready ->
+                val total = ready.resources.size
+                val readyCount = ready.resources.values.count {
+                    it.status.equals("ready", ignoreCase = true) ||
+                        it.mode?.equals("ready", ignoreCase = true) == true
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Ready $readyCount/$total • ${ready.blocking.size} blocked",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = onOpenFull) { Text("Details", fontSize = 11.sp) }
+                }
+            }
+            if (!activeCommandId.isNullOrBlank()) {
+                val running = activeCommandStatus?.uppercase()?.let {
+                    it !in setOf("SUCCEEDED", "COMPLETED", "FAILED", "ERROR", "CANCELLED", "DEAD_LETTER", "MANUAL_REVIEW")
+                } ?: true
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (running) {
+                            CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
+                        }
+                        Text(
+                            text = "Command #${activeCommandId.take(8)}: ${friendlyPipelineStatus(activeCommandStatus ?: "QUEUED")}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    StatusBadge(activeCommandStatus ?: "QUEUED")
+                }
+            } else if (timelineStatus.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "Timeline: $timelineStatus", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    timeline?.command_status?.let { StatusBadge(it) }
+                }
+            }
+            if (isPlanning) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = "Building episode plan...",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

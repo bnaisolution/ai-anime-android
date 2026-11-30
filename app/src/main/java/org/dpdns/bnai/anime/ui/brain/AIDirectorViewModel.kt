@@ -417,6 +417,7 @@ class AIDirectorViewModel(
                         if (status in terminal) {
                             tokenManager.saveActiveCommandId(_state.value.projectId, "ai_director", null)
                             _state.update { it.copy(activeCommandId = null) }
+                            refreshReadinessAndCapabilities()
                             break
                         }
                     }
@@ -428,6 +429,20 @@ class AIDirectorViewModel(
                 }
                 delay(waitMs)
                 waitMs = (waitMs * 2).coerceAtMost(15_000L)
+            }
+        }
+    }
+
+    private fun refreshReadinessAndCapabilities() {
+        viewModelScope.launch {
+            val projectId = _state.value.projectId
+            when (val readinessRes = repository.loadDirectorReadiness(projectId.ifBlank { null })) {
+                is Resource.Success -> _state.update { it.copy(readiness = readinessRes.data) }
+                else -> Unit
+            }
+            when (val capabilitiesRes = repository.loadDirectorCapabilities()) {
+                is Resource.Success -> _state.update { it.copy(capabilities = capabilitiesRes.data.capabilities) }
+                else -> Unit
             }
         }
     }
