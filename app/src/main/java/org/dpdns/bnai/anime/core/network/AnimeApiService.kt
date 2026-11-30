@@ -613,6 +613,8 @@ data class SceneDto(
     val voice_text: String? = null,
     val bgm_hint: String? = null,
     val sfx_hint: String? = null,
+    val transition_in: String? = null,
+    val transition_out: String? = null,
     val status: String? = null,
     val shot_manifest: List<JsonMap>? = null,
     val camera_json: JsonMap? = null,

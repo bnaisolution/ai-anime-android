@@ -28,6 +28,7 @@ import org.dpdns.bnai.anime.core.network.Resource
 import org.dpdns.bnai.anime.core.network.SceneDto
 import org.dpdns.bnai.anime.ui.components.ProjectSelectorBar
 import org.dpdns.bnai.anime.ui.designsystem.*
+import org.dpdns.bnai.anime.ui.library.VideoPlayerDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +45,8 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
     var editDescription by remember { mutableStateOf("") }
     var editVisualPrompt by remember { mutableStateOf("") }
     var isSavingScene by remember { mutableStateOf(false) }
+    var playingClipUrl by remember { mutableStateOf<String?>(null) }
+    var playingClipTitle by remember { mutableStateOf("Scene Clip") }
 
     fun loadScenesForEpisode(ep: Int = currentEpisodeNo) {
         val pid = repository.currentProjectId()
@@ -178,7 +181,8 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
             ) {
                 items(scenesList, key = { it.id.ifBlank { "${it.scene_order}" } }) { scene ->
                     val sceneNo = scene.scene_order ?: scene.scene_no ?: 1
-                    val firstClipUrl = scene.clips?.firstOrNull()?.clip_url?.takeIf {
+                    val firstClip = scene.clips?.firstOrNull()
+                    val clipUrl = (firstClip?.playback_url ?: firstClip?.clip_url)?.takeIf {
                         it.startsWith("http://") || it.startsWith("https://")
                     }
 
@@ -192,9 +196,9 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
                             StatusChip(label = scene.status ?: "PENDING")
                         }
 
-                        if (!firstClipUrl.isNullOrBlank()) {
+                        if (!clipUrl.isNullOrBlank()) {
                             AsyncMediaPreview(
-                                mediaUrl = firstClipUrl,
+                                mediaUrl = clipUrl,
                                 contentDescription = "Scene $sceneNo preview",
                                 height = 130.dp
                             )
@@ -208,6 +212,31 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
                         if (cameraMove != null) {
                             Text(
                                 text = "Camera: $cameraMove",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        val transitionIn = scene.transition_in?.takeIf { it.isNotBlank() }
+                        val transitionOut = scene.transition_out?.takeIf { it.isNotBlank() }
+                        if (transitionIn != null || transitionOut != null) {
+                            Text(
+                                text = "Transition: ${transitionIn ?: "—"} → ${transitionOut ?: "—"}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        val bgmHint = scene.bgm_hint?.takeIf { it.isNotBlank() }
+                        if (bgmHint != null) {
+                            Text(
+                                text = "BGM: $bgmHint",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        val sfxHint = scene.sfx_hint?.takeIf { it.isNotBlank() }
+                        if (sfxHint != null) {
+                            Text(
+                                text = "SFX: $sfxHint",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -277,22 +306,45 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
                             }
                         }
 
-                        if (!firstClipUrl.isNullOrBlank()) {
-                            TextButton(
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(firstClipUrl)))
-                                    }
-                                }
+                        if (!clipUrl.isNullOrBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Open Rendered Clip Stream")
+                                TextButton(
+                                    onClick = {
+                                        playingClipUrl = clipUrl
+                                        playingClipTitle = "Scene #$sceneNo Clip"
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Play In-App", fontSize = 12.sp)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clipUrl)))
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Open External Stream", fontSize = 12.sp)
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    playingClipUrl?.let { clipUrl ->
+        VideoPlayerDialog(
+            mediaUrl = clipUrl,
+            title = playingClipTitle,
+            onDismiss = { playingClipUrl = null }
+        )
     }
 }

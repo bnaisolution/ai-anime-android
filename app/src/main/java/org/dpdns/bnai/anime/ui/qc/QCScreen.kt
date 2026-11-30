@@ -20,6 +20,7 @@ import org.dpdns.bnai.anime.core.network.EpisodeDto
 import org.dpdns.bnai.anime.core.network.Resource
 import org.dpdns.bnai.anime.ui.components.ProjectSelectorBar
 import org.dpdns.bnai.anime.ui.designsystem.*
+import org.dpdns.bnai.anime.ui.library.VideoPlayerDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +35,7 @@ fun QCScreen(
     var selectedEpNo by remember { mutableStateOf(1) }
     var epDropdownExpanded by remember { mutableStateOf(false) }
     var isUpdating by remember { mutableStateOf(false) }
+    var playingVideoUrl by remember { mutableStateOf<String?>(null) }
 
     fun loadEpisodes() {
         val pid = repository.currentProjectId()
@@ -110,7 +112,9 @@ fun QCScreen(
             SectionHeader(title = "Episode $selectedEpNo QC Summary", badgeText = rawQcStatus)
             val continuity = activeEp?.continuity_status?.uppercase().orEmpty()
             val approval = activeEp?.approval_status?.uppercase().orEmpty()
-            val mediaUrl = activeEp?.output_media?.get("final_video_url")?.toString()?.takeIf { it.isNotBlank() }
+            val mediaUrl = activeEp?.output_media?.get("final_video_url")?.toString()
+                ?.takeIf { it.isNotBlank() && it != "null" }
+                ?: activeEp?.master_video_url?.takeIf { it.isNotBlank() }
             val artifactCount = (activeEp?.artifact_manifest?.get("shots") as? List<*>)?.size
                 ?: (activeEp?.artifact_manifest?.get("artifact_manifest") as? List<*>)?.size
                 ?: 0
@@ -124,6 +128,13 @@ fun QCScreen(
                 text = if (mediaUrl != null) "Master media: available" else "Master media: missing",
                 fontSize = 12.sp
             )
+            if (mediaUrl != null) {
+                SecondaryButton(
+                    text = "Play Episode Video",
+                    onClick = { playingVideoUrl = mediaUrl },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             if (artifactCount > 0) {
                 Text("Rendered artifacts: $artifactCount", fontSize = 12.sp)
             }
@@ -190,6 +201,14 @@ fun QCScreen(
             enabled = isApproved,
             onClick = onProceedToPublish,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    playingVideoUrl?.let { videoUrl ->
+        VideoPlayerDialog(
+            mediaUrl = videoUrl,
+            title = "Episode $selectedEpNo: ${activeEp?.title ?: "Rendered Video"}",
+            onDismiss = { playingVideoUrl = null }
         )
     }
 }

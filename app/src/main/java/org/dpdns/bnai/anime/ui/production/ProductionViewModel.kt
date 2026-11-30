@@ -24,6 +24,7 @@ data class SceneProgressItem(
 data class ProductionState(
     val episodeId: String = "",
     val episodeTitle: String = "Loading Episode...",
+    val videoUrl: String? = null,
     val status: String = "IDLE",
     val progressPercent: Int = 0,
     val imageProgress: Float = 0f,
@@ -52,17 +53,21 @@ class ProductionViewModel(
 
             // [MEDIUM-1 FIX] Resolve real episode title from project episodes list first
             var resolvedTitle = "Episode Pipeline"
+            var resolvedVideoUrl: String? = null
             if (activePid.isNotBlank()) {
                 val epsRes = repository.fetchEpisodes(activePid)
                 if (epsRes is Resource.Success && epsRes.data.isNotEmpty()) {
-                    val matchedEp = epsRes.data.find { it.id == commandOrEpisodeId } ?: epsRes.data.first()
-                    resolvedTitle = "Episode ${matchedEp.episodeNumber}: ${matchedEp.title}"
+                    val matchedEp = epsRes.data.find { it.id == commandOrEpisodeId }
+                    val displayEp = matchedEp ?: epsRes.data.first()
+                    resolvedTitle = "Episode ${displayEp.episodeNumber}: ${displayEp.title}"
+                    resolvedVideoUrl = matchedEp?.masterVideoUrl?.takeIf { it.isNotBlank() }
                 }
             }
 
             _state.value = _state.value.copy(
                 episodeId = commandOrEpisodeId,
-                episodeTitle = resolvedTitle
+                episodeTitle = resolvedTitle,
+                videoUrl = resolvedVideoUrl
             )
 
             val isCommandUuid = commandOrEpisodeId.length == 36 && commandOrEpisodeId.count { it == '-' } == 4
@@ -74,6 +79,10 @@ class ProductionViewModel(
                         val epNum = latestJob.episode_no ?: 1
                         val st = latestJob.status ?: "IDLE"
                         updateFromStatus(st, "Episode $epNum Pipeline", latestJob.error_message)
+                        val videoUrl = resolveEpisodeVideoUrl(activePid, commandOrEpisodeId, epNum)
+                        if (!videoUrl.isNullOrBlank()) {
+                            _state.value = _state.value.copy(videoUrl = videoUrl)
+                        }
                         return@launch
                     }
                 }
@@ -97,6 +106,17 @@ class ProductionViewModel(
                         }
                         updateFromStatus(st, dynamicTitle, cmd.error_message)
                         if (st in listOf("SUCCEEDED", "COMPLETED", "FAILED", "MANUAL_REVIEW")) {
+                            if (st in listOf("SUCCEEDED", "COMPLETED")) {
+                                val completedEpNo = (cmd.payload?.get("episode_no") as? Number)?.toInt()
+                                val videoUrl = resolveEpisodeVideoUrl(
+                                    projectId = activePid,
+                                    episodeId = commandOrEpisodeId,
+                                    episodeNo = completedEpNo
+                                )
+                                if (!videoUrl.isNullOrBlank()) {
+                                    _state.value = _state.value.copy(videoUrl = videoUrl)
+                                }
+                            }
                             break
                         }
                     }
@@ -110,6 +130,19 @@ class ProductionViewModel(
                 delay(3000)
             }
         }
+    }
+
+    private suspend fun resolveEpisodeVideoUrl(
+        projectId: String,
+        episodeId: String,
+        episodeNo: Int?
+    ): String? {
+        if (projectId.isBlank()) return null
+        val epsRes = repository.fetchEpisodes(projectId)
+        if (epsRes !is Resource.Success) return null
+        val matchedEp = epsRes.data.find { it.id == episodeId }
+            ?: episodeNo?.let { no -> epsRes.data.find { it.episodeNumber == no } }
+        return matchedEp?.masterVideoUrl?.takeIf { it.isNotBlank() }
     }
 
     private fun updateFromStatus(rawStatus: String, title: String, errorMsg: String?) {

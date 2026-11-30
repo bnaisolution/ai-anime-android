@@ -387,7 +387,8 @@ class AnimeRepository(
                     updatedAt = dto.updated_at,
                     qcStatus = dto.qc_status,
                     scriptText = dto.script_json?.toString(),
-                    masterVideoUrl = dto.master_video_url,
+                    masterVideoUrl = dto.master_video_url?.takeIf { it.isNotBlank() }
+                        ?: dto.output_media?.get("final_video_url")?.toString()?.takeIf { it.isNotBlank() },
                     thumbnailUrl = dto.thumbnail_url
                 )
             }

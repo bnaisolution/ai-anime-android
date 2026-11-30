@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.dpdns.bnai.anime.ui.components.ProjectSelectorBar
 import org.dpdns.bnai.anime.ui.components.StatusBadge
 import org.dpdns.bnai.anime.ui.components.friendlyPipelineStatus
+import org.dpdns.bnai.anime.ui.library.VideoPlayerDialog
 import org.dpdns.bnai.anime.ui.testing.TestTags
 
 @Composable
@@ -40,6 +41,7 @@ fun ProductionScreen(
     val state by viewModel.state.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     var pollTrigger by remember { mutableStateOf(0) }
+    var playingVideoUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(episodeId, pollTrigger, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -109,10 +111,10 @@ fun ProductionScreen(
             }
         }
 
-        if (state.status.uppercase() in setOf("SUCCEEDED", "COMPLETED")) {
+        state.videoUrl?.takeIf { it.isNotBlank() }?.let { videoUrl ->
             item {
                 Button(
-                    onClick = onViewVideoClick,
+                    onClick = { playingVideoUrl = videoUrl },
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
@@ -120,7 +122,25 @@ fun ProductionScreen(
                     Icon(Icons.Default.PlayCircle, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "🎬 View Final Video & Quality Check",
+                        "Play Final Episode Video",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
+            }
+        }
+
+        if (state.status.uppercase() in setOf("SUCCEEDED", "COMPLETED")) {
+            item {
+                OutlinedButton(
+                    onClick = onViewVideoClick,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.PlayCircle, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        if (state.videoUrl.isNullOrBlank()) "View Final Video & Quality Check" else "Open Quality Check",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
@@ -264,5 +284,13 @@ fun ProductionScreen(
                 }
             }
         }
+    }
+
+    playingVideoUrl?.let { videoUrl ->
+        VideoPlayerDialog(
+            mediaUrl = videoUrl,
+            title = state.episodeTitle,
+            onDismiss = { playingVideoUrl = null }
+        )
     }
 }
