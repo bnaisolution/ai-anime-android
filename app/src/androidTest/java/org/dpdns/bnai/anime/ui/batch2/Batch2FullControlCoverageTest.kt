@@ -533,7 +533,8 @@ class Batch2FullControlCoverageTest {
         assertText("Episode 1")
         assertText("Edit (PATCH)")
         assertText("Regenerate")
-        assertText("Open Rendered Clip Stream")
+        assertText("Play In-App")
+        assertText("Open External Stream")
 
         clickText("Edit (PATCH)")
         waitForText("Edit Scene #1")
