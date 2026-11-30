@@ -4,7 +4,6 @@ import org.dpdns.bnai.anime.ui.testing.TestTags
 
 import org.dpdns.bnai.anime.ui.LocalAppContainer
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,8 +28,10 @@ import org.dpdns.bnai.anime.ui.components.ResourceStateBox
 import org.dpdns.bnai.anime.ui.components.StatusBadge
 
 @Composable
-fun CharacterDeepDiveScreen(characterId: String = "") {
-    val context = LocalContext.current
+fun CharacterDeepDiveScreen(
+    characterId: String = "",
+    onOpenVisionAnalysis: (String) -> Unit = {}
+) {
     val repository = LocalAppContainer.current.repository
     val scope = rememberCoroutineScope()
 
@@ -158,17 +158,16 @@ fun CharacterDeepDiveScreen(characterId: String = "") {
                             }
                         }
                     }
-                    // Fix #169: Generate New Reference button
-                    Button(onClick = {
-                        scope.launch {
-                            val pid = repository.currentProjectId()
-                            repository.submitStudioCommand(pid, CommandIntent.VISION_ANALYSIS, "SAVE", payload = mapOf("character_code" to (selectedChar?.character_code ?: "CHAR_001")))
-                            Toast.makeText(context, "✨ Generating new reference sheet...", Toast.LENGTH_SHORT).show()
+                    Button(
+                        onClick = {
+                            val code = selectedChar?.character_code
+                                ?: characterId.ifBlank { "CHAR_001" }
+                            onOpenVisionAnalysis(code)
                         }
-                    }) {
+                    ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("New Ref")
+                        Text("Analyze Ref")
                     }
                 }
             }

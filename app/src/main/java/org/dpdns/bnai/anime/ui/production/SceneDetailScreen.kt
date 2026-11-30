@@ -185,6 +185,9 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
                     val clipUrl = (firstClip?.playback_url ?: firstClip?.clip_url)?.takeIf {
                         it.startsWith("http://") || it.startsWith("https://")
                     }
+                    val keyframeUrl = scene.keyframe_url?.trim()?.takeIf {
+                        it.startsWith("http://") || it.startsWith("https://")
+                    }
 
                     StandardCard {
                         Row(
@@ -200,6 +203,15 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
                             AsyncMediaPreview(
                                 mediaUrl = clipUrl,
                                 contentDescription = "Scene $sceneNo preview",
+                                height = 130.dp
+                            )
+                        }
+
+                        if (!keyframeUrl.isNullOrBlank()) {
+                            Text("Keyframe", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            AsyncMediaPreview(
+                                mediaUrl = keyframeUrl,
+                                contentDescription = "Scene $sceneNo keyframe",
                                 height = 130.dp
                             )
                         }
@@ -249,8 +261,8 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (!scene.keyframe_url.isNullOrBlank()) {
-                            Text("Keyframe: available", fontSize = 12.sp)
+                        if (keyframeUrl == null && !scene.keyframe_url.isNullOrBlank()) {
+                            Text("Keyframe reference is not an absolute HTTP URL", fontSize = 12.sp)
                         }
 
                         Text(

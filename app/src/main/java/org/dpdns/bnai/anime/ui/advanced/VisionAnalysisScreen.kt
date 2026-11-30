@@ -26,13 +26,15 @@ import org.dpdns.bnai.anime.ui.components.friendlyPipelineStatus
 import org.dpdns.bnai.anime.ui.designsystem.*
 
 @Composable
-fun VisionAnalysisScreen() {
+fun VisionAnalysisScreen(initialCharacterCode: String = "") {
     val context = LocalContext.current
     val repository = LocalAppContainer.current.repository
     val scope = rememberCoroutineScope()
 
     var imageUrl by rememberSaveable { mutableStateOf("") }
-    var characterCode by rememberSaveable { mutableStateOf("CHAR_001") }
+    var characterCode by rememberSaveable {
+        mutableStateOf(initialCharacterCode.ifBlank { "CHAR_001" })
+    }
     var mode by rememberSaveable { mutableStateOf("QUICK") }
 
     var activeCommandId by rememberSaveable { mutableStateOf<String?>(null) }

@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,6 +59,12 @@ class Batch2ControlBehaviorTest {
     private fun waitForTag(tag: String) {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForText(text: String) {
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -351,6 +358,20 @@ class Batch2ControlBehaviorTest {
         waitForCall(container, "updateEpisodeSync")
         val updates = container.recorder.lastCall("updateEpisodeSync")?.args?.get(2) as? Map<*, *>
         assertTrue(updates?.containsKey("script_text") == true)
+    }
+
+    @Test
+    fun episodePlannerGenerateIncludesCurrentScript() {
+        val container = Batch2RecordingContainer()
+        composeRule.setBatch2Content(container) { EpisodePlannerScreen() }
+        waitForText("Pilot")
+
+        composeRule.onNodeWithTag(TestTags.EpisodePlanner.GENERATE).performScrollTo().performClick()
+
+        waitForCall(container, "submitStudioCommand")
+        val payload = container.recorder.lastCall("submitStudioCommand")?.args?.get(4) as? Map<*, *>
+        assertEquals("INT. STUDIO - DAY", payload?.get("script_text"))
+        assertEquals("INT. STUDIO - DAY", payload?.get("raw_script"))
     }
 
     @Test

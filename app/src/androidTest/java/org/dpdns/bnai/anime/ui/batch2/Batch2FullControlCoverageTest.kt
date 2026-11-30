@@ -199,7 +199,7 @@ class Batch2FullControlCoverageTest {
         waitForTag(TestTags.Screen.CHARACTER_DEEP_DIVE)
         waitForText("Code: CHAR_001")
         assertText("Aki")
-        assertText("New Ref")
+        assertText("Analyze Ref")
         assertText("Visual DNA (11)")
         assertText("Knowledge & Arc")
         assertText("Powers & Relations")
@@ -535,6 +535,7 @@ class Batch2FullControlCoverageTest {
         assertText("Regenerate")
         assertText("Play In-App")
         assertText("Open External Stream")
+        assertText("Keyframe")
 
         clickText("Edit (PATCH)")
         waitForText("Edit Scene #1")

@@ -572,7 +572,8 @@ fun AppNavGraph(navController: NavHostController) {
                             composable("episodes") {
                                 EpisodePlannerScreen(
                                     onStartProduction = { cmdId -> navController.navigate("production/$cmdId") },
-                                    onOpenScenes = { epNo -> navController.navigate("scenes/$epNo") }
+                                    onOpenScenes = { epNo -> navController.navigate("scenes/$epNo") },
+                                    onOpenPreflight = { pid -> navController.navigate("preflight/$pid") }
                                 )
                             }
                             composable("production") {
@@ -640,13 +641,23 @@ fun AppNavGraph(navController: NavHostController) {
                             composable("media_library") { MediaLibraryScreen() }
                             composable("notifications") { NotificationScreen() }
                             composable("vision_analysis") { VisionAnalysisScreen() }
+                            composable("vision_analysis/{characterCode}") { entry ->
+                                VisionAnalysisScreen(
+                                    initialCharacterCode = entry.arguments?.getString("characterCode").orEmpty()
+                                )
+                            }
                             composable("jobs_monitor") { JobsMonitorScreen() }
                             composable("quota_dashboard") { QuotaDashboardScreen() }
                             composable("canon") { CanonViewerScreen() }
                             composable("continuity") { ContinuityCheckerScreen() }
                             composable("lore_explorer") { LoreExplorerScreen() }
                             composable("character_deep_dive") {
-                                CharacterDeepDiveScreen(characterId = selectedCharacter?.id.orEmpty())
+                                CharacterDeepDiveScreen(
+                                    characterId = selectedCharacter?.id.orEmpty(),
+                                    onOpenVisionAnalysis = { code ->
+                                        navController.navigate("vision_analysis/$code")
+                                    }
+                                )
                             }
                             composable("admin_queues") { if (tokenManager.isOwner()) AdminQueuesScreen() else OwnerAccessDenied() }
                             composable("budget_ledger") { BudgetLedgerScreen() }

@@ -28,7 +28,8 @@ import org.dpdns.bnai.anime.ui.designsystem.*
 @Composable
 fun EpisodePlannerScreen(
     onStartProduction: (String) -> Unit = {},
-    onOpenScenes: (Int) -> Unit = {}
+    onOpenScenes: (Int) -> Unit = {},
+    onOpenPreflight: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val repository = LocalAppContainer.current.repository
@@ -137,6 +138,8 @@ fun EpisodePlannerScreen(
                 "episode_synopsis" to editSynopsis.trim(),
                 "title" to editTitle.trim(),
                 "synopsis" to editSynopsis.trim(),
+                "script_text" to editScriptText,
+                "raw_script" to editScriptText,
                 "force_regenerate" to isRegeneration
             )
             selectedPrompt?.let { sp ->
@@ -399,9 +402,9 @@ fun EpisodePlannerScreen(
         }
 
         StandardCard {
-            SectionHeader(title = "AI Production Pipeline (Preflight Gated)")
+            SectionHeader(title = "AI Production Pipeline (Backend Preflight Gated)")
             Text(
-                text = "Runs WF-12 Quota -> WF-09 Canon -> WF-06 Continuity preflight checks before WF-02 Story & WF-03 Scene Production.",
+                text = "The backend runs WF-12 Quota -> WF-09 Canon -> WF-06 Continuity preflight checks before WF-02 Story & WF-03 Scene Production. Current script edits are included in the generation request.",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -422,6 +425,15 @@ fun EpisodePlannerScreen(
                     onClick = { showRegenerateConfirm = true },
                     modifier = Modifier.weight(1f).testTag(TestTags.EpisodePlanner.REGENERATE)
                 )
+            }
+            TextButton(
+                onClick = {
+                    val pid = repository.currentProjectId()
+                    if (pid.isNotBlank()) onOpenPreflight(pid)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Open Preflight Checks", fontSize = 12.sp)
             }
         }
 

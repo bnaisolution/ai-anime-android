@@ -469,6 +469,7 @@ internal fun batch2RecordingRepository(
                                 description = "Opening scene",
                                 visual_prompt = "Anime city at dusk",
                                 status = "READY",
+                                keyframe_url = BATCH2_MEDIA_URL,
                                 clips = listOf(
                                     ClipDto(
                                         id = "clip-1",

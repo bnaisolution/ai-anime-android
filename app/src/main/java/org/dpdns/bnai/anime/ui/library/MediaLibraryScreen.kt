@@ -127,13 +127,14 @@ fun MediaLibraryScreen() {
                 val scenesList = (payload["scenes"] as? List<*>).orEmpty()
                 scenesList.forEachIndexed { idx, raw ->
                     val m = raw as? Map<*, *> ?: return@forEachIndexed
+                    val url = (m["keyframe_url"] ?: m["thumbnail_url"] ?: "").toString()
                     list.add(
                         StudioMediaItem(
                             id = (m["id"] ?: "scene_$idx").toString(),
                             category = "SCENES",
                             title = "Scene #${m["scene_order"] ?: (idx + 1)}: ${(m["description"] ?: "").toString().take(40)}",
                             status = (m["status"] ?: "PENDING").toString(),
-                            mediaUrl = ""
+                            mediaUrl = url
                         )
                     )
                 }
