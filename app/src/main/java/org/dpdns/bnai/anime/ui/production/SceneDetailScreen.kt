@@ -261,6 +261,22 @@ fun SceneDetailScreen(episodeNo: Int = 1) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        val sceneState = scene.scene_state_json
+                        if (sceneState != null) {
+                            val stateParts = listOfNotNull(
+                                sceneState["location"]?.toString()?.takeIf { it.isNotBlank() }?.let { "Location: $it" },
+                                sceneState["time_of_day"]?.toString()?.takeIf { it.isNotBlank() }?.let { "Time: $it" },
+                                sceneState["lighting"]?.toString()?.takeIf { it.isNotBlank() }?.let { "Lighting: $it" },
+                                sceneState["emotional_state"]?.toString()?.takeIf { it.isNotBlank() }?.let { "Emotion: $it" }
+                            )
+                            if (stateParts.isNotEmpty()) {
+                                Text(
+                                    text = stateParts.joinToString(" · "),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         if (keyframeUrl == null && !scene.keyframe_url.isNullOrBlank()) {
                             Text("Keyframe reference is not an absolute HTTP URL", fontSize = 12.sp)
                         }

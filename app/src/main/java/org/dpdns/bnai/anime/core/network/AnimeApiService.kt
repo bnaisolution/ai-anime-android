@@ -619,6 +619,7 @@ data class SceneDto(
     val shot_manifest: List<JsonMap>? = null,
     val camera_json: JsonMap? = null,
     val continuity_json: JsonMap? = null,
+    val scene_state_json: JsonMap? = null,
     val keyframe_url: String? = null,
     val clips: List<ClipDto>? = null
 )
@@ -1006,6 +1007,13 @@ interface AnimeApiService {
 
     @PATCH("v1/anime/projects/{id}/episodes/{episodeNo}")
     suspend fun updateEpisode(
+        @Path("id") projectId: String,
+        @Path("episodeNo") episodeNo: Int,
+        @Body body: JsonMap
+    ): Response<ApiEnvelope<EpisodeDto>>
+
+    @POST("v1/anime/projects/{id}/episodes/{episodeNo}/approval")
+    suspend fun decideEpisodeApproval(
         @Path("id") projectId: String,
         @Path("episodeNo") episodeNo: Int,
         @Body body: JsonMap
