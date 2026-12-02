@@ -1,5 +1,6 @@
 package org.dpdns.bnai.anime.core.network
 
+import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -64,5 +65,17 @@ class AnimeApiContractTest {
         val annotation = method("reconcileMemory").getAnnotation(POST::class.java)
         assertNotNull(annotation)
         assertEquals("api/v1/memory/reconcile", annotation.value)
+    }
+
+    @Test
+    fun sceneDtoParsesSceneStateJson() {
+        val scene = Gson().fromJson(
+            """{"id":"scene-1","scene_state_json":{"location":"LOC_001","time_of_day":"night","lighting":"dramatic","emotional_state":"anger"}}""",
+            SceneDto::class.java
+        )
+        assertEquals("LOC_001", scene.scene_state_json?.get("location"))
+        assertEquals("night", scene.scene_state_json?.get("time_of_day"))
+        assertEquals("dramatic", scene.scene_state_json?.get("lighting"))
+        assertEquals("anger", scene.scene_state_json?.get("emotional_state"))
     }
 }
